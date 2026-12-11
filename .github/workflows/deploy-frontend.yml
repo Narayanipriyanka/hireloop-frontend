@@ -1,0 +1,44 @@
+name: Deploy Hireloop Frontend
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  terraform-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init & Plan
+        working-directory: terraform
+        env:
+          TF_VAR_backend_api_url: ${{ secrets.BACKEND_API_URL }}
+        run: |
+          terraform init
+          terraform plan -no-color
+
+      - name: Terraform Apply & Sync Frontend (on merge to main)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        working-directory: terraform
+        env:
+          TF_VAR_backend_api_url: ${{ secrets.BACKEND_API_URL }}
+        run: |
+          terraform apply -auto-approve
+          BUCKET_NAME=$(terraform output -raw frontend_bucket_name)
+          cd ..
+          npm ci && npm run build
+          aws s3 sync dist/ s3://$BUCKET_NAME --delete
