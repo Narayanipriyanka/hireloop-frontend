@@ -12,3 +12,8 @@ output "api_gateway_url" {
   description = "API Gateway endpoint URL for hireloop-frontend-api"
   value       = aws_apigatewayv2_api.hireloop_api.api_endpoint
 }
+
+output "frontend_https_url" {
+  description = "HTTPS CloudFront URL for hireloop-frontend"
+  value       = "https://${aws_cloudfront_distribution.hireloop_frontend_cdn.domain_name}"
+}
